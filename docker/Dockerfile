@@ -8,16 +8,15 @@
 #   - Docker Compose (stripped): dist/docker-compose
 #   - Frontend static assets:   frontend-dist/
 #
-# Base image: gcr.io/distroless/base-debian12
-#   ✓ glibc  — required by the docker CLI binary
+# Base image: gcr.io/distroless/static-debian13
 #   ✓ CA certificates
 #   ✓ tzdata
-#   ✗ NO shell, NO apt, NO package manager, NO curl, NO cron
+#   ✗ NO glibc, NO OpenSSL, NO shell, NO apt, NO package manager, NO curl, NO cron
 #
-# Our Go binaries are CGO_ENABLED=0 static — they don't need glibc at all,
-# but glibc is present anyway for the docker CLI.
+# All three shipped binaries (dockge-server, docker CLI, docker-compose) are
+# statically linked across amd64, arm64, and arm/v7, so no libc is needed.
 ############################################
-FROM gcr.io/distroless/base-debian12 AS release
+FROM gcr.io/distroless/static-debian13 AS release
 
 # Docker toolchain — stripped binaries supplied by the CI runner.
 COPY dist/docker          /usr/local/bin/docker

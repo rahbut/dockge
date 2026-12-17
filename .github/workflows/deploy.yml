@@ -9,15 +9,70 @@ on:
 
 permissions: {}
 
-# ── Pinned versions ────────────────────────────────────────────────────────────
+# ── Version config ─────────────────────────────────────────────────────────────
+# GO_VERSION uses a minor wildcard so setup-go automatically picks up new patch
+# security releases. Docker CLI (29.x) and Compose (v5.x) are resolved dynamically
+# in the resolve-versions job so weekly rebuilds pick up security releases without
+# crossing major versions.
 env:
-  GO_VERSION:      "1.26.2"
-  DOCKER_VERSION:  "29.4.0"
-  COMPOSE_VERSION: "v5.1.2"
-  REGISTRY:        ghcr.io
-  IMAGE_NAME:      ghcr.io/rahbut/dockge
+  GO_VERSION:        "1.27.x"
+  DOCKER_MAJOR:      "29"
+  COMPOSE_MAJOR:     "v5"
+  REGISTRY:          ghcr.io
+  IMAGE_NAME:        ghcr.io/rahbut/dockge
 
 jobs:
+  # ── 0. Resolve latest Docker CLI (29.x) & Compose (v5.x) releases ────────────
+  resolve-versions:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    outputs:
+      docker_version:  ${{ steps.resolve.outputs.docker_version }}
+      compose_version: ${{ steps.resolve.outputs.compose_version }}
+    steps:
+      - name: Resolve latest tool versions
+        id: resolve
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          docker_ver=$(curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/" \
+            | grep -oE "docker-cli_${DOCKER_MAJOR}\.[0-9]+\.[0-9]+\.tgz" \
+            | sed -E 's/^docker-cli_(.*)\.tgz$/\1/' \
+            | sort -Vu \
+            | tail -n1)
+          if [ -z "$docker_ver" ]; then
+            echo "::error::Failed to resolve latest Docker CLI ${DOCKER_MAJOR}.x version"
+            exit 1
+          fi
+
+          compose_ver=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/docker/compose/releases?per_page=30" \
+            | jq -r --arg major "$COMPOSE_MAJOR" \
+              '.[] | select(.draft == false and .prerelease == false) | .tag_name | select(test("^" + $major + "\\.[0-9]+\\.[0-9]+$"))' \
+            | sort -Vu \
+            | tail -n1)
+          if [ -z "$compose_ver" ]; then
+            echo "::error::Failed to resolve latest Docker Compose ${COMPOSE_MAJOR}.x version"
+            exit 1
+          fi
+
+          echo "docker_version=${docker_ver}"   >> "$GITHUB_OUTPUT"
+          echo "compose_version=${compose_ver}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Resolved Tool Versions"
+            echo ""
+            echo "| Component | Version |"
+            echo "|-----------|---------|"
+            echo "| Go | \`${GO_VERSION}\` |"
+            echo "| Docker CLI | \`${docker_ver}\` |"
+            echo "| Docker Compose | \`${compose_ver}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # ── 1. Build the Vue frontend ────────────────────────────────────────────────
   build-frontend:
     runs-on: ubuntu-latest
@@ -50,7 +105,7 @@ jobs:
   #   - The Dockerfile becomes a pure COPY assembly — no compiler, no curl,
   #     no QEMU emulation needed, fully reproducible from checked-in artifacts
   build-binaries:
-    needs: build-frontend
+    needs: [build-frontend, resolve-versions]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -101,15 +156,15 @@ jobs:
           # --strip-components and file filters on some tar implementations.
           mkdir -p /tmp/docker-extract
           curl -fsSL \
-            "https://download.docker.com/linux/static/stable/${{ matrix.docker_arch }}/docker-${{ env.DOCKER_VERSION }}.tgz" \
+            "https://download.docker.com/linux/static/stable/${{ matrix.docker_arch }}/docker-cli_${{ needs.resolve-versions.outputs.docker_version }}.tgz" \
             | tar -xz -C /tmp/docker-extract
-          mv /tmp/docker-extract/docker/docker dist/docker
+          mv /tmp/docker-extract/bin/docker dist/docker
           chmod +x dist/docker
 
       - name: Download Docker Compose plugin (${{ matrix.arch }})
         run: |
           curl -fsSL \
-            "https://github.com/docker/compose/releases/download/${{ env.COMPOSE_VERSION }}/docker-compose-linux-${{ matrix.compose_arch }}" \
+            "https://github.com/docker/compose/releases/download/${{ needs.resolve-versions.outputs.compose_version }}/docker-compose-linux-${{ matrix.compose_arch }}" \
             -o dist/docker-compose
           chmod +x dist/docker-compose
 
@@ -187,6 +242,7 @@ jobs:
           # platform label to embed in the manifest.
           platforms: ${{ matrix.oci_platform }}
           target: release
+          pull: true
           push: true
           tags: ${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }}
           cache-from: type=gha,scope=${{ matrix.arch }}

@@ -23,7 +23,7 @@
         "pinia": "^3.0.4",
         "socket.io-client": "~4.8.3",
         "timezones-list": "~3.0.3",
-        "yaml": "~2.3.4"
+        "yaml": "^2.9.1"
     },
     "devDependencies": {
         "@codemirror/lang-python": "^6.1.7",
@@ -32,7 +32,7 @@
         "@fontsource/jetbrains-mono": "^5.2.5",
         "@stylistic/eslint-plugin": "^4.0.0",
         "@types/node": "^25.6.0",
-        "@vitejs/plugin-vue": "~5.2.3",
+        "@vitejs/plugin-vue": "^6.1.1",
         "@xterm/addon-fit": "beta",
         "@xterm/xterm": "beta",
         "codemirror": "^6.0.1",
@@ -44,7 +44,7 @@
         "thememirror": "^2.0.1",
         "typescript": "~5.2.2",
         "typescript-eslint": "^8.0.0",
-        "vite": "~5.4.21",
+        "vite": "^6.4.6",
         "vite-plugin-compression": "~0.5.1",
         "vue": "~3.5.13",
         "vue-codemirror6": "^1.3.13",
