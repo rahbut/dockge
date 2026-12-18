@@ -4,6 +4,13 @@
 
 # Dockge
 
+> [!WARNING]
+> **Deprecated:** This fork of Dockge (`rahbut/dockge`) is deprecated and is no longer actively maintained in favour of **[Docking](https://github.com/rahbut/docking)** — a lightweight, MIT-licensed Docker & Compose workbench built to succeed it.
+>
+> Docking keeps the same file-first `compose.yaml` workflow (so it can point directly at your existing stacks directory, such as `/opt/stacks`) while adding container, image, volume, and network management, live stats, scheduled update checks, multi-host management, built-in CVE scanning with Safe-Pull, UI self-updates, and Passkey auth.
+>
+> Head over to [github.com/rahbut/docking](https://github.com/rahbut/docking) to get started.
+
 A fancy, easy-to-use and reactive self-hosted docker compose.yaml stack-oriented manager.
 
 > **This is a fork of [louislam/dockge](https://github.com/louislam/dockge).** The backend has been rewritten in Go (no Node.js runtime required) and the frontend has been fully modernised — Pinia state management, Vue Composition API throughout, strict TypeScript, and a responsive layout that works on narrow screens. See [What's different](#this-fork) for details.
